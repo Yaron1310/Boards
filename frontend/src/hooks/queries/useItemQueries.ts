@@ -72,6 +72,28 @@ export const useItem = (id: string, enabled = true) =>
 const tempIdByVars = new WeakMap<object, string>();
 const pendingCreates = new Map<string, Promise<Item>>();
 const resolvedTempIds = new Map<string, string>();
+// Edits to a temp row that are still in flight — the create's refetch waits for them so the
+// refetched row already contains the edited values (no flicker).
+const pendingEdits = new Map<string, Set<Promise<unknown>>>();
+
+function trackTempEdit(tempId: string, run: () => Promise<unknown>): Promise<unknown> {
+  const p = run();
+  const set = pendingEdits.get(tempId) ?? new Set<Promise<unknown>>();
+  set.add(p);
+  pendingEdits.set(tempId, set);
+  const done = () => { set.delete(p); };
+  p.then(done, done);
+  return p;
+}
+
+async function settleTempEdits(tempId: string) {
+  let set = pendingEdits.get(tempId);
+  while (set && set.size) {
+    await Promise.allSettled([...set]);
+    set = pendingEdits.get(tempId);
+  }
+  pendingEdits.delete(tempId);
+}
 
 async function resolveItemId(id: string): Promise<string> {
   if (!id.startsWith('temp-')) return id;
@@ -117,14 +139,15 @@ export const useCreateItem = () => {
         if (value.hasMore) continue;
         qc.setQueryData(key, { ...value, data: [...value.data, tempItem], total: (value.total ?? value.data.length) + 1 });
       }
-      return { snapshots };
+      return { snapshots, tempId: tempItem.id };
     },
 
     onError: (_err, _vars, context) => {
       context?.snapshots.forEach(([key, value]) => qc.setQueryData(key, value));
     },
 
-    onSettled: (_data, _err, variables) => {
+    onSettled: async (_data, _err, variables, context) => {
+      if (context?.tempId) await settleTempEdits(context.tempId);
       void qc.invalidateQueries({ queryKey: ['items', 'group', variables.groupId] });
     },
   });
@@ -133,8 +156,10 @@ export const useCreateItem = () => {
 export const useUpdateItem = () => {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, patch }: { id: string; patch: UpdateItemData }) =>
-      wm.updateItem(await resolveItemId(id), patch),
+    mutationFn: ({ id, patch }: { id: string; patch: UpdateItemData }) => {
+      const run = async () => wm.updateItem(await resolveItemId(id), patch);
+      return id.startsWith('temp-') ? (trackTempEdit(id, run) as Promise<Item>) : run();
+    },
 
     onMutate: async ({ id, patch }) => {
       await qc.cancelQueries({ queryKey: ['items'] });
