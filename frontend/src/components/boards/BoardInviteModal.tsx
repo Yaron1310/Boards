@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { FiX, FiUserPlus, FiLoader, FiEdit2, FiLock, FiCheckCircle, FiAlertCircle, FiUsers, FiShield, FiTrash2, FiEye, FiSend, FiClock } from 'react-icons/fi';
+import { FiLink, FiX, FiUserPlus, FiLoader, FiEdit2, FiLock, FiCheckCircle, FiAlertCircle, FiUsers, FiShield, FiTrash2, FiEye, FiSend, FiClock } from 'react-icons/fi';
 import {
   useInviteUserToBoard, useBoardParticipants, useRemoveBoardMember,
   useBoardViewInvites, useCreateBoardViewInvite, useRevokeBoardViewInvite,
@@ -13,6 +13,8 @@ interface Props {
   boardId: string;
   workspaceId: string;
   boardName?: string;
+  /** The board's "show name in link previews" setting — enables the share-link section. */
+  showNameInLinkPreview?: boolean;
   onClose: () => void;
 }
 
@@ -22,7 +24,9 @@ const DEFAULT_VIEW_LINK_EXPIRATION_DAYS = 7;
 const MIN_VIEW_LINK_EXPIRATION_DAYS = 1;
 const MAX_VIEW_LINK_EXPIRATION_DAYS = 90;
 
-const BoardInviteModal: React.FC<Props> = ({ boardId, onClose }) => {
+const BoardInviteModal: React.FC<Props> = ({ boardId, showNameInLinkPreview = false, onClose }) => {
+  const [shareCopied, setShareCopied] = useState(false);
+  const shareUrl = `${window.location.origin}/share/boards/${boardId}`;
   const [email, setEmail] = useState('');
   const [permissions, setPermissions] = useState<'edit' | 'read_only'>('edit');
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -327,6 +331,46 @@ const BoardInviteModal: React.FC<Props> = ({ boardId, onClose }) => {
                   );
                 })}
               </ul>
+            )}
+          </div>
+
+          {/* Share link (WhatsApp etc. preview shows the board name) */}
+          <div className="border border-gray-200 rounded-lg p-3.5 bg-gray-50/60">
+            <div className="flex items-center gap-1.5 mb-1">
+              <FiLink size={13} className="text-gray-500" aria-hidden="true" />
+              <h3 className="text-sm font-semibold text-gray-700">Share link</h3>
+            </div>
+            {showNameInLinkPreview ? (
+              <>
+                <p className="text-xs text-gray-500 mb-2">
+                  Paste this link in WhatsApp or chat apps to show the board name in the preview. People still need access to open the board.
+                </p>
+                <div className="flex items-center gap-2">
+                  <input
+                    readOnly
+                    value={shareUrl}
+                    onFocus={(e) => e.currentTarget.select()}
+                    aria-label="Board share link"
+                    className="flex-1 px-2 py-1.5 text-xs border border-gray-300 rounded bg-white"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void navigator.clipboard.writeText(shareUrl);
+                      setShareCopied(true);
+                      window.setTimeout(() => setShareCopied(false), 2000);
+                    }}
+                    aria-label="Copy board share link"
+                    className="px-3 py-1.5 text-xs text-indigo-600 border border-indigo-300 rounded hover:bg-indigo-50"
+                  >
+                    {shareCopied ? 'Copied' : 'Copy'}
+                  </button>
+                </div>
+              </>
+            ) : (
+              <p className="text-xs text-gray-500">
+                Turn on &quot;Show board name in link previews&quot; in the board&apos;s Edit settings to get a shareable link that shows the board name.
+              </p>
             )}
           </div>
 

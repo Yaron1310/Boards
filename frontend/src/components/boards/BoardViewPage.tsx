@@ -1266,6 +1266,7 @@ const BoardViewPage: React.FC = () => {
           boardId={boardId}
           workspaceId={board.workspaceId}
           boardName={board.name}
+          showNameInLinkPreview={board.showNameInLinkPreview === true}
           onClose={() => setShowInviteModal(false)}
         />
       )}
