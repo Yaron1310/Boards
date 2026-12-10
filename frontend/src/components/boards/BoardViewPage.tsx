@@ -27,7 +27,7 @@ import { useBoardMembers } from '../../hooks/queries/useBoardMemberQueries';
 import { UserRole, BoardRole, ColumnType } from '../../types';
 import type { Group, Item } from '../../types';
 import type { ReorderItemUpdate } from '../../services/workManagementService';
-import { FiLoader, FiArchive, FiChevronLeft, FiPlus, FiPlusCircle, FiMenu, FiSearch, FiUserPlus, FiX, FiUpload, FiList, FiMoreVertical } from 'react-icons/fi';
+import { FiLoader, FiArchive, FiChevronLeft, FiPlus, FiPlusCircle, FiMenu, FiSearch, FiUserPlus, FiX, FiUpload, FiList, FiMoreVertical, FiLink, FiCheck } from 'react-icons/fi';
 import { UndoProvider } from '../../contexts/UndoContext';
 import UndoButton from './UndoButton';
 import { exportBoardToXlsx } from '../../utils/exportBoardToXlsx';
@@ -562,6 +562,7 @@ const BoardViewPage: React.FC = () => {
   const [showAddColumn, setShowAddColumn] = useState(false);
   const [showArchiveModal, setShowArchiveModal] = useState(false);
   const [showInviteModal, setShowInviteModal] = useState(false);
+  const [shareCopied, setShareCopied] = useState(false);
   const [detailItem, setDetailItem] = useState<Item | null>(null);
   const [chatItem, setChatItem] = useState<Item | null>(null);
   const [formsItem, setFormsItem] = useState<Item | null>(null);
@@ -1143,6 +1144,21 @@ const BoardViewPage: React.FC = () => {
               )}
             </div>
 
+            {board?.showNameInLinkPreview && boardId && (
+              <button
+                type="button"
+                onClick={() => {
+                  void navigator.clipboard.writeText(`${window.location.origin}/share/boards/${boardId}`);
+                  setShareCopied(true);
+                  window.setTimeout(() => setShareCopied(false), 2000);
+                }}
+                className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-indigo-600 border border-indigo-300 rounded-lg hover:bg-indigo-50 transition-colors"
+                aria-label="Copy share link with board name preview"
+              >
+                {shareCopied ? <FiCheck size={13} aria-hidden="true" /> : <FiLink size={13} aria-hidden="true" />}
+                {shareCopied ? 'Copied' : 'Share link'}
+              </button>
+            )}
             {canManage && (
               <button
                 type="button"
