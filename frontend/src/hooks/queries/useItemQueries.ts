@@ -67,10 +67,34 @@ export const useItem = (id: string, enabled = true) =>
     staleTime: 60 * 1000,
   });
 
+// Optimistic rows carry a temp id until the server answers. Edits made to such a row in the
+// meantime wait here for the create to finish, then go out under the real id.
+const tempIdByVars = new WeakMap<object, string>();
+const pendingCreates = new Map<string, Promise<Item>>();
+const resolvedTempIds = new Map<string, string>();
+
+async function resolveItemId(id: string): Promise<string> {
+  if (!id.startsWith('temp-')) return id;
+  const pending = pendingCreates.get(id);
+  if (pending) return (await pending).id;
+  const resolved = resolvedTempIds.get(id);
+  if (resolved) return resolved;
+  throw new Error('This item is still being created or failed to save.');
+}
+
 export const useCreateItem = () => {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (data: CreateItemData) => wm.createItem(data),
+    mutationFn: (data: CreateItemData) => {
+      const promise = wm.createItem(data);
+      const tempId = tempIdByVars.get(data);
+      if (tempId) {
+        pendingCreates.set(tempId, promise);
+        promise.then((item) => resolvedTempIds.set(tempId, item.id)).catch(() => undefined)
+          .finally(() => pendingCreates.delete(tempId));
+      }
+      return promise;
+    },
 
     // Optimistic: the row appears at once (temp id) so the UI never blocks on the round trip.
     onMutate: async (data) => {
@@ -86,6 +110,7 @@ export const useCreateItem = () => {
         createdBy: '',
         values: (data.values ?? {}) as Item['values'],
       };
+      tempIdByVars.set(data, tempItem.id);
       for (const [key, value] of snapshots) {
         if (!value || !Array.isArray(value.data)) continue;
         // Only the last page (no further pages) receives the new row.
@@ -108,7 +133,8 @@ export const useCreateItem = () => {
 export const useUpdateItem = () => {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, patch }: { id: string; patch: UpdateItemData }) => wm.updateItem(id, patch),
+    mutationFn: async ({ id, patch }: { id: string; patch: UpdateItemData }) =>
+      wm.updateItem(await resolveItemId(id), patch),
 
     onMutate: async ({ id, patch }) => {
       await qc.cancelQueries({ queryKey: ['items'] });
