@@ -420,6 +420,7 @@ export interface Board {
   workspaceId: string;
   name: string;
   description?: string;
+  showNameInLinkPreview?: boolean;
   order: number;
   createdBy: string;
   isArchived?: boolean;

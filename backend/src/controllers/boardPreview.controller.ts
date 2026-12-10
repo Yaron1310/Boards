@@ -28,7 +28,8 @@ export const boardLinkPreview = async (req: Request, res: Response, next: NextFu
     let name = '';
     try {
       const snap = await db.collectionGroup('boards').where('id', '==', m[1]).limit(1).get();
-      name = (snap.docs[0]?.data().name as string | undefined) ?? '';
+      const b = snap.docs[0]?.data();
+      if (b?.showNameInLinkPreview === true) name = (b.name as string | undefined) ?? '';
     } catch { /* fall back to the generic title */ }
     let html = shell;
     if (name) {

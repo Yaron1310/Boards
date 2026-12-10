@@ -18,6 +18,7 @@ export interface UpdateBoardData {
   description?: string;
   order?: number;
   workspaceId?: string;
+  showNameInLinkPreview?: boolean;
 }
 
 export const createBoard = (data: CreateBoardData): Promise<Board> =>

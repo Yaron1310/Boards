@@ -520,6 +520,8 @@ export interface DBBoard {
   workspaceId: string;
   name: string;
   description?: string;
+  /** When true, link previews (WhatsApp etc.) show the board name. Off by default. */
+  showNameInLinkPreview?: boolean;
   order: number;
   createdBy: string;
   isArchived?: boolean;

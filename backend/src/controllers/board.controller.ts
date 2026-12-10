@@ -370,7 +370,7 @@ export const getBoardById = async (req: Request, res: Response) => {
 export const updateBoard = async (req: Request, res: Response) => {
   const user = req.user as JwtUserPayload;
   const { id } = req.params;
-  const { name, description, order, workspaceId: newWorkspaceId } = req.body;
+  const { name, description, order, workspaceId: newWorkspaceId, showNameInLinkPreview } = req.body;
 
   try {
     const doc = await boardsCollection(user.orgId).doc(id).get();
@@ -385,6 +385,7 @@ export const updateBoard = async (req: Request, res: Response) => {
     if (name !== undefined) updateData.name = sanitizeText(String(name));
     if (description !== undefined) updateData.description = description ? sanitizeText(String(description)) : null;
     if (order !== undefined) updateData.order = Number(order);
+    if (showNameInLinkPreview !== undefined) updateData.showNameInLinkPreview = showNameInLinkPreview === true;
 
     // Handle workspace move
     if (newWorkspaceId !== undefined && newWorkspaceId !== board.workspaceId) {
