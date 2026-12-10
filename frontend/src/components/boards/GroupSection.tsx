@@ -26,6 +26,8 @@ import { COLUMN_TYPE_ICONS, ITEM_COL_ID } from './ColumnHeader';
 import { calculateColumnWidth, DRAG_HANDLE_WIDTH } from '../../utils/columnWidths';
 import { useBoardRender } from '../../contexts/BoardRenderContext';
 import FlippedMenu from '../common/FlippedMenu';
+import PasteMappingModal from './PasteMappingModal';
+import { parseClipboardTable } from '../../utils/parseClipboardTable';
 
 interface GroupSectionProps {
   group: Group;
@@ -74,7 +76,7 @@ const GroupSection: React.FC<GroupSectionProps> = ({
   const { mutateAsync: archiveGroup, isPending: isArchiving } = useArchiveGroup();
   const { mutateAsync: restoreGroup } = useRestoreGroup();
   const { mutateAsync: duplicateGroup, isPending: isDuplicating } = useDuplicateGroup();
-  const { mutateAsync: createItem, isPending: isCreatingItem } = useCreateItem();
+  const { mutateAsync: createItem } = useCreateItem();
   const { push: pushUndo } = useUndo();
 
   const [editingName, setEditingName] = useState(false);
@@ -96,6 +98,28 @@ const GroupSection: React.FC<GroupSectionProps> = ({
   const [confirmArchive, setConfirmArchive] = useState(false);
   const [webhookModalOpen, setWebhookModalOpen] = useState(false);
   const [showDuplicateModal, setShowDuplicateModal] = useState(false);
+  const [pastedRows, setPastedRows] = useState<string[][] | null>(null);
+  const groupHoveredRef = useRef(false);
+  const canPasteRows = canManageItems && !isCollapsed;
+  const tryPaste = (e: { clipboardData: DataTransfer | null; preventDefault: () => void }) => {
+    const rows = parseClipboardTable(e.clipboardData);
+    if (!rows) return false;
+    e.preventDefault();
+    setPastedRows(rows);
+    return true;
+  };
+  useEffect(() => {
+    if (!canPasteRows) return;
+    const handler = (e: ClipboardEvent) => {
+      if (!groupHoveredRef.current) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      tryPaste(e);
+    };
+    document.addEventListener('paste', handler);
+    return () => document.removeEventListener('paste', handler);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canPasteRows]);
   const [showAssignUsersModal, setShowAssignUsersModal] = useState(false);
 
   const personColumns = columns.filter((c) => c.type === ColumnType.PERSON);
@@ -349,21 +373,22 @@ const GroupSection: React.FC<GroupSectionProps> = ({
         if (settings.defaultStatusId) defaultValues[col.id] = settings.defaultStatusId;
       }
     }
-    try {
-      await createItem({
-        name: trimmed,
-        workspaceId,
-        boardId,
-        groupId: group.id,
-        ...(Object.keys(defaultValues).length > 0 ? { values: defaultValues } : {}),
-      });
-      setNewItemName('');
-      setAddingItem(false);
-      setPendingJumpToLast(true);
-    } catch (err) {
+    // Optimistic: close the input right away; the row is already in the cache.
+    setNewItemName('');
+    setAddingItem(false);
+    setPendingJumpToLast(true);
+    createItem({
+      name: trimmed,
+      workspaceId,
+      boardId,
+      groupId: group.id,
+      ...(Object.keys(defaultValues).length > 0 ? { values: defaultValues } : {}),
+    }).catch(() => {
+      // Rolled back by the mutation; give the user their text back.
       newItemNameRef.current = typed;
-      throw err;
-    }
+      setNewItemName(typed);
+      setAddingItem(true);
+    });
   };
 
   const handleAddItemKeyDown = (e: React.KeyboardEvent) => {
@@ -382,6 +407,8 @@ const GroupSection: React.FC<GroupSectionProps> = ({
   return (
     <div
       ref={setGroupRef}
+      onMouseEnter={() => { groupHoveredRef.current = true; }}
+      onMouseLeave={() => { groupHoveredRef.current = false; }}
       style={groupStyle}
       // w-max: without an explicit width, this block's own box stays only as wide as the
       // scroll viewport (its content — the wider table section below — overflows it rather
@@ -788,6 +815,7 @@ const GroupSection: React.FC<GroupSectionProps> = ({
                           newItemNameRef.current = e.target.value;
                         }}
                         onKeyDown={handleAddItemKeyDown}
+                        onPaste={(e) => { tryPaste(e); }}
                         onBlur={() => {
                           if (newItemName.trim()) {
                             void handleAddItem();
@@ -796,14 +824,10 @@ const GroupSection: React.FC<GroupSectionProps> = ({
                           }
                         }}
                         placeholder="Item name… (Enter to save, Esc to cancel)"
-                        disabled={isCreatingItem}
                         className="flex-1 px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
                         aria-label="New item name"
                         aria-required="true"
                       />
-                      {isCreatingItem && (
-                        <FiLoader className="animate-spin text-indigo-500 flex-shrink-0" size={14} aria-hidden="true" />
-                      )}
                     </div>
                   ) : (
                     <button
@@ -855,6 +879,19 @@ const GroupSection: React.FC<GroupSectionProps> = ({
           groupId={group.id}
           groupName={group.name}
           onClose={() => setWebhookModalOpen(false)}
+        />
+      )}
+
+      {pastedRows && (
+        <PasteMappingModal
+          rows={pastedRows}
+          columns={columns}
+          groupName={group.name}
+          workspaceId={workspaceId}
+          boardId={boardId}
+          groupId={group.id}
+          onClose={() => setPastedRows(null)}
+          onDone={() => { setPastedRows(null); setPendingJumpToLast(true); }}
         />
       )}
 

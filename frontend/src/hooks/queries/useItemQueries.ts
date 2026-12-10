@@ -71,7 +71,35 @@ export const useCreateItem = () => {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (data: CreateItemData) => wm.createItem(data),
-    onSuccess: (_data, variables) => {
+
+    // Optimistic: the row appears at once (temp id) so the UI never blocks on the round trip.
+    onMutate: async (data) => {
+      await qc.cancelQueries({ queryKey: ['items', 'group', data.groupId] });
+      const snapshots = qc.getQueriesData<PaginatedResponse<Item>>({ queryKey: ['items', 'group', data.groupId] });
+      const tempItem: Item = {
+        id: `temp-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        workspaceId: data.workspaceId,
+        boardId: data.boardId,
+        groupId: data.groupId,
+        name: data.name,
+        order: Number.MAX_SAFE_INTEGER,
+        createdBy: '',
+        values: (data.values ?? {}) as Item['values'],
+      };
+      for (const [key, value] of snapshots) {
+        if (!value || !Array.isArray(value.data)) continue;
+        // Only the last page (no further pages) receives the new row.
+        if (value.hasMore) continue;
+        qc.setQueryData(key, { ...value, data: [...value.data, tempItem], total: (value.total ?? value.data.length) + 1 });
+      }
+      return { snapshots };
+    },
+
+    onError: (_err, _vars, context) => {
+      context?.snapshots.forEach(([key, value]) => qc.setQueryData(key, value));
+    },
+
+    onSettled: (_data, _err, variables) => {
       void qc.invalidateQueries({ queryKey: ['items', 'group', variables.groupId] });
     },
   });
