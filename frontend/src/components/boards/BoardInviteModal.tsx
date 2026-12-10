@@ -29,6 +29,7 @@ const BoardInviteModal: React.FC<Props> = ({ boardId, showNameInLinkPreview = fa
   const [shareCopied, setShareCopied] = useState(false);
   const { mutateAsync: updateBoard, isPending: togglingPreview } = useUpdateBoard();
   const shareUrl = `${window.location.origin}/share/boards/${boardId}`;
+  const boardUrl = `${window.location.origin}/boards/${boardId}`;
   const [email, setEmail] = useState('');
   const [permissions, setPermissions] = useState<'edit' | 'read_only'>('edit');
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -212,7 +213,7 @@ const BoardInviteModal: React.FC<Props> = ({ boardId, showNameInLinkPreview = fa
           <div className="border border-gray-200 rounded-lg p-3.5 bg-gray-50/60">
             <div className="flex items-center gap-1.5 mb-1">
               <FiEye size={13} className="text-gray-500" aria-hidden="true" />
-              <span className="text-xs font-medium text-gray-700">Share a view-only link</span>
+              <span className="text-xs font-medium text-gray-700">Share to specific email address</span>
             </div>
             <p className="text-[11px] text-gray-500 mb-3 leading-snug">
               Send a personal, read-only link to specific people — no account or login required.
@@ -337,58 +338,60 @@ const BoardInviteModal: React.FC<Props> = ({ boardId, showNameInLinkPreview = fa
             )}
           </div>
 
-          {/* Share link (WhatsApp etc. preview shows the board name) */}
+          {/* Share link to board members — people who already have access to the board */}
           <div className="border border-gray-200 rounded-lg p-3.5 bg-gray-50/60">
             <div className="flex items-center gap-1.5 mb-1">
               <FiLink size={13} className="text-gray-500" aria-hidden="true" />
-              <h3 className="text-sm font-semibold text-gray-700">Share link</h3>
+              <h3 className="text-sm font-semibold text-gray-700">Share link to board members</h3>
             </div>
+            <p className="text-xs text-gray-500 mb-2">
+              Only people who already have access to this board can open it.
+            </p>
             {canToggleName && (
-              <label className="flex items-center gap-2 mb-2 text-sm text-gray-700">
-                <input
-                  type="checkbox"
-                  checked={showNameInLinkPreview}
-                  disabled={togglingPreview}
-                  onChange={(e) => void updateBoard({ id: boardId, patch: { showNameInLinkPreview: e.target.checked } })}
-                  aria-label="Show board name in link previews"
-                />
-                Show board name in link previews
-              </label>
-            )}
-            {showNameInLinkPreview ? (
-              <>
-                <p className="text-xs text-gray-500 mb-2">
-                  Paste this link in WhatsApp or chat apps to show the board name in the preview. People still need access to open the board.
-                </p>
-                <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 mb-2">
+                <label className="flex items-center gap-2 text-sm text-gray-700">
                   <input
-                    readOnly
-                    value={shareUrl}
-                    onFocus={(e) => e.currentTarget.select()}
-                    aria-label="Board share link"
-                    className="flex-1 px-2 py-1.5 text-xs border border-gray-300 rounded bg-white"
+                    type="checkbox"
+                    checked={showNameInLinkPreview}
+                    disabled={togglingPreview}
+                    onChange={(e) => void updateBoard({ id: boardId, patch: { showNameInLinkPreview: e.target.checked } })}
+                    aria-label="Show board name in link previews"
                   />
+                  Show board name in link previews
+                </label>
+                <span className="relative group inline-flex">
                   <button
                     type="button"
-                    onClick={() => {
-                      void navigator.clipboard.writeText(shareUrl);
-                      setShareCopied(true);
-                      window.setTimeout(() => setShareCopied(false), 2000);
-                    }}
-                    aria-label="Copy board share link"
-                    className="px-3 py-1.5 text-xs text-indigo-600 border border-indigo-300 rounded hover:bg-indigo-50"
+                    aria-label="About showing the board name in link previews"
+                    aria-describedby="link-preview-tip"
+                    className="flex items-center justify-center w-4 h-4 rounded-full border border-gray-400 text-gray-500 text-[10px] font-semibold leading-none hover:text-indigo-600 hover:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   >
-                    {shareCopied ? 'Copied' : 'Copy'}
+                    i
                   </button>
-                </div>
-              </>
-            ) : (
-              <p className="text-xs text-gray-500">
-                {canToggleName
-                  ? 'Turn on the option above to get a shareable link that shows the board name.'
-                  : 'Link previews do not show the board name. A board admin can turn this on.'}
-              </p>
+                  <span
+                    id="link-preview-tip"
+                    role="tooltip"
+                    className="hidden group-hover:block group-focus-within:block absolute left-1/2 -translate-x-1/2 top-full mt-1.5 z-10 w-64 p-2 text-xs text-gray-600 bg-white border border-gray-200 rounded-lg shadow-lg"
+                  >
+                    When you paste the link in WhatsApp (or other chat apps), the preview card shows this board&apos;s name
+                    as the title instead of the generic &quot;Boards by Logyx&quot;. The name is visible to anyone who sees
+                    the link, even without logging in. Opening the board still requires access.
+                  </span>
+                </span>
+              </div>
             )}
+            <button
+              type="button"
+              onClick={() => {
+                void navigator.clipboard.writeText(showNameInLinkPreview ? shareUrl : boardUrl);
+                setShareCopied(true);
+                window.setTimeout(() => setShareCopied(false), 2000);
+              }}
+              aria-label={showNameInLinkPreview ? 'Copy link with board name' : 'Copy link without board name'}
+              className="px-3 py-1.5 text-xs text-indigo-600 border border-indigo-300 rounded hover:bg-indigo-50"
+            >
+              {shareCopied ? 'Copied' : showNameInLinkPreview ? 'Copy link (with board name)' : 'Copy link (without board name)'}
+            </button>
           </div>
 
           {/* Current board members */}
