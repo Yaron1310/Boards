@@ -328,6 +328,14 @@
   ],
   "fieldOverrides": [
     {
+      "collectionGroup": "boards",
+      "fieldPath": "id",
+      "indexes": [
+        { "order": "ASCENDING", "queryScope": "COLLECTION" },
+        { "order": "ASCENDING", "queryScope": "COLLECTION_GROUP" }
+      ]
+    },
+    {
       "collectionGroup": "auditLogs",
       "fieldPath": "expiresAt",
       "ttl": true,

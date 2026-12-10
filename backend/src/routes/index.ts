@@ -11,6 +11,7 @@ import { userRouter } from './user.routes.js';
 import { appConfigRouter } from './appConfig.routes.js';
 import { provisionRouter } from './provision.routes.js';
 import { systemRouter } from './system.routes.js';
+import { boardLinkPreview } from '../controllers/boardPreview.controller.js';
 import { publicRouter } from './public.routes.js';
 import { emailTemplatesRouter } from './emailTemplates.routes.js';
 import { userGroupRouter } from './userGroup.routes.js';
@@ -40,6 +41,7 @@ import { timerRouter } from './timer.routes.js';
 export const mainRouter = Router();
 
 // --- PUBLIC ROUTES ---
+mainRouter.use(boardLinkPreview);
 mainRouter.use('/auth', authRouter);
 mainRouter.use('/provision', provisionRouter);
 mainRouter.use('/public', publicRouter);

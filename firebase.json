@@ -38,6 +38,10 @@
         "function": "api"
       },
       {
+        "source": "/boards/*",
+        "function": "api"
+      },
+      {
         "source": "**",
         "destination": "/index.html"
       }
