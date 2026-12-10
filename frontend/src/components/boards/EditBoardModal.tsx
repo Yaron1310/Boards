@@ -170,10 +170,29 @@ const EditBoardModal: React.FC<EditBoardModalProps> = ({ board, onClose }) => {
               <span>
                 Show board name in link previews
                 <span className="block text-xs text-gray-400">
-                  When on, anyone with the link (e.g. in WhatsApp) can see this board&apos;s name without logging in.
+                  When on, share this link (not the address bar URL) in WhatsApp; anyone with it can see the board&apos;s name without logging in.
                 </span>
               </span>
             </label>
+            {showNameInPreview && (
+              <div className="flex items-center gap-2">
+                <input
+                  readOnly
+                  value={`${window.location.origin}/share/boards/${board.id}`}
+                  aria-label="Share link"
+                  onFocus={(e) => e.currentTarget.select()}
+                  className="flex-1 px-2 py-1.5 text-xs border border-gray-300 rounded bg-gray-50"
+                />
+                <button
+                  type="button"
+                  aria-label="Copy share link"
+                  onClick={() => void navigator.clipboard.writeText(`${window.location.origin}/share/boards/${board.id}`)}
+                  className="px-2 py-1.5 text-xs text-indigo-600 border border-indigo-200 rounded hover:bg-indigo-50"
+                >
+                  Copy
+                </button>
+              </div>
+            )}
 
             {/* Move to WorkHub */}
             <div>

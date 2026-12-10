@@ -38,7 +38,7 @@
         "function": "api"
       },
       {
-        "source": "/boards/*",
+        "source": "/share/boards/*",
         "function": "api"
       },
       {
