@@ -385,7 +385,13 @@ export const updateBoard = async (req: Request, res: Response) => {
     if (name !== undefined) updateData.name = sanitizeText(String(name));
     if (description !== undefined) updateData.description = description ? sanitizeText(String(description)) : null;
     if (order !== undefined) updateData.order = Number(order);
-    if (showNameInLinkPreview !== undefined) updateData.showNameInLinkPreview = showNameInLinkPreview === true;
+    if (showNameInLinkPreview !== undefined) {
+      // Exposes the board name publicly via share links — admins only.
+      if (![UserRole.ORGANIZATION_ADMIN, UserRole.SYSTEM_ADMIN, UserRole.WORKSPACE_ADMIN].includes(user.role as UserRole)) {
+        return res.status(403).json({ message: 'Only admins can change link preview settings.' });
+      }
+      updateData.showNameInLinkPreview = showNameInLinkPreview === true;
+    }
 
     // Handle workspace move
     if (newWorkspaceId !== undefined && newWorkspaceId !== board.workspaceId) {

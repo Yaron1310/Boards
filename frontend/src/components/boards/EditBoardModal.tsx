@@ -29,7 +29,6 @@ const EditBoardModal: React.FC<EditBoardModalProps> = ({ board, onClose }) => {
   const [selectedEmoji, setSelectedEmoji] = useState(initEmoji);
   const [name, setName] = useState(initName);
   const [description, setDescription] = useState(board.description ?? '');
-  const [showNameInPreview, setShowNameInPreview] = useState(board.showNameInLinkPreview === true);
   const [targetWorkspaceId, setTargetWorkspaceId] = useState(board.workspaceId);
   const [error, setError] = useState('');
 
@@ -54,14 +53,13 @@ const EditBoardModal: React.FC<EditBoardModalProps> = ({ board, onClose }) => {
     if (!name.trim()) { setError('Board name is required.'); return; }
     setError('');
     try {
-      const patch: { name: string; description?: string; workspaceId?: string; showNameInLinkPreview?: boolean } = {
+      const patch: { name: string; description?: string; workspaceId?: string } = {
         name: buildName(),
         // Always send the trimmed value (including an empty string) so clearing
         // the description reaches the backend, which converts '' → null. Using
         // `|| undefined` here dropped the field from the request, so a cleared
         // description was never persisted.
         description: description.trim(),
-        showNameInLinkPreview: showNameInPreview,
       };
       if (targetWorkspaceId !== board.workspaceId) {
         patch.workspaceId = targetWorkspaceId;
@@ -157,42 +155,6 @@ const EditBoardModal: React.FC<EditBoardModalProps> = ({ board, onClose }) => {
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm resize-none focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
               />
             </div>
-
-            {/* Link preview */}
-            <label className="flex items-start gap-2 text-sm text-gray-700">
-              <input
-                type="checkbox"
-                checked={showNameInPreview}
-                onChange={(e) => setShowNameInPreview(e.target.checked)}
-                aria-label="Show board name in link previews"
-                className="mt-0.5"
-              />
-              <span>
-                Show board name in link previews
-                <span className="block text-xs text-gray-400">
-                  When on, share this link (not the address bar URL) in WhatsApp; anyone with it can see the board&apos;s name without logging in.
-                </span>
-              </span>
-            </label>
-            {showNameInPreview && (
-              <div className="flex items-center gap-2">
-                <input
-                  readOnly
-                  value={`${window.location.origin}/share/boards/${board.id}`}
-                  aria-label="Share link"
-                  onFocus={(e) => e.currentTarget.select()}
-                  className="flex-1 px-2 py-1.5 text-xs border border-gray-300 rounded bg-gray-50"
-                />
-                <button
-                  type="button"
-                  aria-label="Copy share link"
-                  onClick={() => void navigator.clipboard.writeText(`${window.location.origin}/share/boards/${board.id}`)}
-                  className="px-2 py-1.5 text-xs text-indigo-600 border border-indigo-200 rounded hover:bg-indigo-50"
-                >
-                  Copy
-                </button>
-              </div>
-            )}
 
             {/* Move to WorkHub */}
             <div>

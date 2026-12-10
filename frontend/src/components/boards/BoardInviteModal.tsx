@@ -4,6 +4,7 @@ import {
   useInviteUserToBoard, useBoardParticipants, useRemoveBoardMember,
   useBoardViewInvites, useCreateBoardViewInvite, useRevokeBoardViewInvite,
 } from '../../hooks/queries/useBoardMemberQueries';
+import { useUpdateBoard } from '../../hooks/queries/useBoardQueries';
 import { useAuthSession } from '../../hooks/useAuthSession';
 import { UserRole } from '../../types';
 import UserPermissionsModal from '../admin/UserPermissionsModal';
@@ -26,6 +27,7 @@ const MAX_VIEW_LINK_EXPIRATION_DAYS = 90;
 
 const BoardInviteModal: React.FC<Props> = ({ boardId, showNameInLinkPreview = false, onClose }) => {
   const [shareCopied, setShareCopied] = useState(false);
+  const { mutateAsync: updateBoard, isPending: togglingPreview } = useUpdateBoard();
   const shareUrl = `${window.location.origin}/share/boards/${boardId}`;
   const [email, setEmail] = useState('');
   const [permissions, setPermissions] = useState<'edit' | 'read_only'>('edit');
@@ -42,6 +44,7 @@ const BoardInviteModal: React.FC<Props> = ({ boardId, showNameInLinkPreview = fa
   const [hiddenInviteIds, setHiddenInviteIds] = useState<Set<string>>(new Set());
 
   const { user: authUser } = useAuthSession();
+  const canToggleName = !!authUser?.role && ADMIN_ROLES.has(authUser.role as UserRole);
   const isAdmin = authUser?.role === UserRole.ORGANIZATION_ADMIN || authUser?.role === UserRole.SYSTEM_ADMIN;
 
   const { mutateAsync: inviteUser, isPending } = useInviteUserToBoard(boardId);
@@ -340,6 +343,18 @@ const BoardInviteModal: React.FC<Props> = ({ boardId, showNameInLinkPreview = fa
               <FiLink size={13} className="text-gray-500" aria-hidden="true" />
               <h3 className="text-sm font-semibold text-gray-700">Share link</h3>
             </div>
+            {canToggleName && (
+              <label className="flex items-center gap-2 mb-2 text-sm text-gray-700">
+                <input
+                  type="checkbox"
+                  checked={showNameInLinkPreview}
+                  disabled={togglingPreview}
+                  onChange={(e) => void updateBoard({ id: boardId, patch: { showNameInLinkPreview: e.target.checked } })}
+                  aria-label="Show board name in link previews"
+                />
+                Show board name in link previews
+              </label>
+            )}
             {showNameInLinkPreview ? (
               <>
                 <p className="text-xs text-gray-500 mb-2">
@@ -369,7 +384,9 @@ const BoardInviteModal: React.FC<Props> = ({ boardId, showNameInLinkPreview = fa
               </>
             ) : (
               <p className="text-xs text-gray-500">
-                Turn on &quot;Show board name in link previews&quot; in the board&apos;s Edit settings to get a shareable link that shows the board name.
+                {canToggleName
+                  ? 'Turn on the option above to get a shareable link that shows the board name.'
+                  : 'Link previews do not show the board name. A board admin can turn this on.'}
               </p>
             )}
           </div>
