@@ -158,14 +158,15 @@ const GroupWebhookModal: React.FC<GroupWebhookModalProps> = ({ boardId, groupId,
   const createOriginInputRef = useRef<HTMLInputElement>(null);
   const editOriginInputRef = useRef<HTMLInputElement>(null);
   const apiBase = BACKEND_API_URL || window.location.origin;
-  const displayWebhook = createdResult ?? existingWebhook;
+  // Saved data wins over the creation-time copy (which is only kept for its one-time secret).
+  const displayWebhook = existingWebhook ?? createdResult;
   const webhookUrl = displayWebhook ? `${apiBase}/api/webhook/${displayWebhook.id}` : '';
   const activeSecret = createdResult?.secret ?? storedSecret;
   const webhookUrlWithToken = activeSecret && webhookUrl ? `${webhookUrl}?token=${activeSecret}` : '';
 
   // Sync state when a webhook loads or is created
   useEffect(() => {
-    const wh = createdResult ?? existingWebhook;
+    const wh = existingWebhook ?? createdResult;
     if (wh) {
       const { colPositions: cp, nameMode: nm, namePos: np } = fieldMapToState(
         wh.fieldMap ?? [], wh.nameMode ?? 'field', wh.nameFieldPosition ?? null,
